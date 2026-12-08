@@ -6,7 +6,7 @@ import { registerPushNotifications, unregisterPushToken } from "@/lib/pushNotifi
 import {
   Heart, MessageCircle, Home, Sparkles, Lock, Shield, Flag,
   Send, ChevronLeft, Sun, Moon, Soup, Smile, X, Lightbulb, Check, Globe, UserX,
-  Image as ImageIcon, Bell, Trash2, PhoneCall, Eye, EyeOff, LogOut,
+  Image as ImageIcon, Bell, Trash2, PhoneCall, LogOut,
   Download, Share2,
 } from "lucide-react";
 
@@ -668,470 +668,6 @@ function PinSetupModal({ lang, onDone, onClose }) {
         <div style={{ display: "flex", justifyContent: "center", marginTop: error ? 8 : 20 }}>
           <PinKeypad onPress={handleKey} />
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Email/password auth ────────────────────────────────────
-function PasswordField({ value, onChange, placeholder, autoComplete }) {
-  const [show, setShow] = useState(false);
-  return (
-    <div style={{ position: "relative" }}>
-      <input type={show ? "text" : "password"} value={value} onChange={onChange}
-        placeholder={placeholder} autoComplete={autoComplete}
-        style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`,
-          borderRadius: 12, padding: "12px 44px 12px 14px", fontSize: 14, outline: "none",
-          background: C.card, color: C.plum }} />
-      <button type="button" onClick={() => setShow((s) => !s)}
-        style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
-          background: "none", border: "none", cursor: "pointer", color: C.plumSoft, padding: 4,
-          display: "flex" }}>
-        {show ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button>
-    </div>
-  );
-}
-
-function AuthTextField({ label, ...inputProps }) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{label}</div>
-      <input {...inputProps}
-        style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`,
-          borderRadius: 12, padding: "12px 14px", fontSize: 14, outline: "none",
-          background: C.card, color: C.plum }} />
-    </div>
-  );
-}
-
-function AuthWelcome({ lang, setLang, onSignUp, onLogin }) {
-  const t = STR[lang];
-  return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column",
-      background: `radial-gradient(120% 60% at 50% 0%, ${C.peach} 0%, ${C.bg} 50%)` }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 16px 0" }}>
-        <LangToggle lang={lang} setLang={setLang} />
-      </div>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center",
-        justifyContent: "center", padding: 36, textAlign: "center" }}>
-        <Avatar emoji="🌿" color={C.card} size={72} />
-        <div style={{ fontFamily: "'Noto Serif SC',serif", fontSize: 30, fontWeight: 700,
-          color: C.plum, marginTop: 18 }}>{t.appName}</div>
-        <div style={{ color: C.plumSoft, fontSize: 14, marginTop: 12, lineHeight: 1.6 }}>{t.tagline}</div>
-        <div style={{ marginTop: 40, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-          <button onClick={onSignUp}
-            style={{ width: "100%", padding: 15, borderRadius: 16, border: "none",
-              background: C.terracotta, color: "#fff", fontSize: 15.5, cursor: "pointer",
-              fontFamily: "'Noto Serif SC',serif" }}>{t.signUpBtn}</button>
-          <button onClick={onLogin}
-            style={{ width: "100%", padding: 15, borderRadius: 16, cursor: "pointer", fontSize: 14.5,
-              border: `1px solid ${C.terracotta}`, background: "transparent", color: C.terracotta,
-              fontFamily: "'Noto Serif SC',serif" }}>{t.alreadyHaveAccount}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SignUpForm({ lang, setLang, onSwitchToLogin, onSignedUp }) {
-  const t = STR[lang];
-  const [username, setUsername] = useState("");
-  const [usernameStatus, setUsernameStatus] = useState("idle"); // idle | checking | available | taken | invalid
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const usernameCheckToken = useRef(0);
-
-  useEffect(() => {
-    const trimmed = username.trim();
-    if (!trimmed) { setUsernameStatus("idle"); return; }
-    if (!USERNAME_RE.test(trimmed)) { setUsernameStatus("invalid"); return; }
-    setUsernameStatus("checking");
-    const token = ++usernameCheckToken.current;
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/auth/check-username", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: trimmed }),
-        });
-        const json = await res.json();
-        if (usernameCheckToken.current !== token) return; // a newer keystroke superseded this check
-        setUsernameStatus(json?.available ? "available" : "taken");
-      } catch (err) {
-        console.error("check-username fetch error:", err?.message, err);
-        if (usernameCheckToken.current === token) setUsernameStatus("idle");
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [username]);
-
-  const handleSubmit = async () => {
-    setError("");
-    const trimmedUsername = username.trim();
-    const usernameLower = trimmedUsername.toLowerCase();
-    if (!trimmedUsername) { setError(t.errorUsernameRequired); return; }
-    if (!USERNAME_RE.test(trimmedUsername)) { setError(t.errorUsernameInvalid); return; }
-    if (password.length < 8) { setError(t.errorPasswordTooShort); return; }
-    if (password !== confirmPassword) { setError(t.errorPasswordMismatch); return; }
-    const trimmedEmail = email.trim();
-    if (trimmedEmail && !isValidEmailFormat(trimmedEmail)) { setError(t.errorInvalidEmail); return; }
-
-    setSubmitting(true);
-    try {
-      // Authoritative check right before creating the account — the
-      // real-time check above can go stale (another signup landing in
-      // between, or submitting before the debounce settles).
-      let checkJson = null;
-      try {
-        const checkRes = await fetch("/api/auth/check-username", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: trimmedUsername }),
-        });
-        checkJson = await checkRes.json();
-      } catch (err) {
-        console.error("check-username pre-submit fetch error:", err?.message, err);
-      }
-      if (!checkJson?.available) {
-        setError(t.errorUsernameTaken);
-        setUsernameStatus("taken");
-        return;
-      }
-
-      const hasRealEmail = !!trimmedEmail;
-      const signUpEmail = hasRealEmail
-        ? trimmedEmail
-        : `${usernameLower}_${randomAlnum(8)}@${INTERNAL_EMAIL_DOMAIN}`;
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: signUpEmail, password,
-      });
-      if (signUpError) {
-        console.error("Sign up error:", signUpError.message, signUpError.status, signUpError);
-        if (hasRealEmail && (signUpError.message?.toLowerCase().includes("already registered") ||
-            signUpError.message?.toLowerCase().includes("already been registered"))) {
-          setError(t.errorEmailInUse);
-        } else {
-          setError(t.errorGeneric);
-        }
-        return;
-      }
-      // With "Confirm email" disabled (the intended project setting), signing
-      // up with an already-registered real email returns success with no
-      // error, but no session and an empty identities array.
-      if (!data?.session && (!data?.user?.identities || data.user.identities.length === 0)) {
-        setError(hasRealEmail ? t.errorEmailInUse : t.errorGeneric);
-        return;
-      }
-      // If the project still has "Confirm email" turned on, a genuinely new
-      // signup comes back with a user but no session — surface that instead
-      // of silently doing nothing.
-      if (!data?.session) {
-        setError(t.confirmEmailPending);
-        return;
-      }
-
-      try {
-        const { error: profileError } = await supabase.from("profiles").upsert({
-          id: data.user.id,
-          username: usernameLower,
-          has_real_email: hasRealEmail,
-        });
-        if (profileError) {
-          console.error("Profile username save error:", profileError.message, profileError.code, profileError.details, profileError.hint, profileError);
-          setError(t.errorGeneric);
-          return;
-        }
-      } catch (err) {
-        console.error("Profile username save exception:", err?.message, err);
-        setError(t.errorGeneric);
-        return;
-      }
-      // Report the username straight back to the root App instead of
-      // relying on it re-fetching the profiles row: the SIGNED_IN listener
-      // fires synchronously inside supabase.auth.signUp(), i.e. before this
-      // upsert has even run, so that fetch races the insert and reliably
-      // loses — it would otherwise see no username yet.
-      onSignedUp?.({ username: usernameLower, hasRealEmail });
-      // Real success: the App-level onAuthStateChange listener picks up the
-      // new session and moves us into onboarding automatically.
-    } catch (err) {
-      console.error("Sign up exception:", err?.message, err);
-      setError(t.errorGeneric);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const usernameStatusText = {
-    checking: t.checkingUsername,
-    taken: t.errorUsernameTaken,
-    invalid: t.errorUsernameInvalid,
-    available: t.usernameAvailable,
-  }[usernameStatus];
-  const usernameStatusColor = usernameStatus === "available" ? C.sage
-    : (usernameStatus === "taken" || usernameStatus === "invalid") ? C.terracotta
-    : C.plumSoft;
-
-  return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", overflowY: "auto",
-      background: `radial-gradient(120% 60% at 50% 0%, ${C.peach} 0%, ${C.bg} 50%)` }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 16px 0" }}>
-        <LangToggle lang={lang} setLang={setLang} />
-      </div>
-      <div style={{ flex: 1, padding: "20px 28px 36px", display: "flex", flexDirection: "column" }}>
-        <div style={{ fontFamily: "'Noto Serif SC',serif", fontSize: 22, color: C.plum, fontWeight: 700,
-          marginBottom: 24 }}>{t.signUpTitle}</div>
-
-        <div style={{ marginBottom: 4 }}>
-          <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{t.usernameLabel}</div>
-          <input value={username} maxLength={20} autoComplete="username"
-            onChange={(e) => setUsername(e.target.value)} placeholder={t.usernamePlaceholder}
-            style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`,
-              borderRadius: 12, padding: "12px 14px", fontSize: 14, outline: "none",
-              background: C.card, color: C.plum }} />
-        </div>
-        <div style={{ fontSize: 12, color: usernameStatusColor, marginBottom: 16, minHeight: 16 }}>
-          {usernameStatusText || " "}
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{t.passwordLabel}</div>
-          <PasswordField value={password} onChange={(e) => setPassword(e.target.value)}
-            placeholder={t.passwordPlaceholder} autoComplete="new-password" />
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{t.confirmPasswordLabel}</div>
-          <PasswordField value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder={t.confirmPasswordPlaceholder} autoComplete="new-password" />
-        </div>
-
-        <div style={{ marginBottom: 4 }}>
-          <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{t.emailOptionalLabel}</div>
-          <input value={email} type="email" autoComplete="email"
-            onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder}
-            style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`,
-              borderRadius: 12, padding: "12px 14px", fontSize: 14, outline: "none",
-              background: C.card, color: C.plum }} />
-        </div>
-        <div style={{ fontSize: 12, color: C.plumSoft, marginBottom: 12, lineHeight: 1.5 }}>
-          {t.emailOptionalHint}
-        </div>
-
-        <div style={{ fontSize: 12, color: C.plumSoft, marginBottom: 20 }}>{t.phoneComingSoon}</div>
-
-        {error && <div style={{ color: C.terracotta, fontSize: 13, marginBottom: 14 }}>{error}</div>}
-
-        <button onClick={handleSubmit} disabled={submitting}
-          style={{ width: "100%", padding: 15, borderRadius: 16, border: "none",
-            background: submitting ? C.terracottaSoft : C.terracotta, color: "#fff", fontSize: 15.5,
-            cursor: submitting ? "default" : "pointer", fontFamily: "'Noto Serif SC',serif" }}>
-          {submitting ? t.saving : t.continueBtn}
-        </button>
-
-        <button onClick={onSwitchToLogin}
-          style={{ marginTop: 18, background: "none", border: "none", cursor: "pointer",
-            color: C.plumSoft, fontSize: 13, textDecoration: "underline", alignSelf: "center" }}>
-          {t.alreadyHaveAccount}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function LoginForm({ lang, setLang, onSwitchToSignUp }) {
-  const t = STR[lang];
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  // 'idle' | 'needEmail' — 'needEmail' means we've confirmed this username has
-  // a real bound email and are now asking for it to send the reset link.
-  const [forgotStage, setForgotStage] = useState("idle");
-  const [forgotEmail, setForgotEmail] = useState("");
-
-  const isEmailIdentifier = (v) => v.includes("@");
-
-  const handleSubmit = async () => {
-    setError(""); setNotice("");
-    const trimmed = identifier.trim();
-    if (!trimmed || !password) { setError(t.errorInvalidCredentials); return; }
-    setSubmitting(true);
-    try {
-      let signInData = null;
-      let signInError = null;
-      if (isEmailIdentifier(trimmed)) {
-        const res = await supabase.auth.signInWithPassword({ email: trimmed, password });
-        signInData = res.data;
-        signInError = res.error;
-      } else {
-        try {
-          const res = await fetch("/api/auth/login-by-username", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: trimmed, password }),
-          });
-          const json = await res.json().catch(() => null);
-          if (!res.ok || !json?.session) {
-            signInError = new Error(json?.error || "Invalid credentials");
-          } else {
-            const setRes = await supabase.auth.setSession({
-              access_token: json.session.access_token,
-              refresh_token: json.session.refresh_token,
-            });
-            signInData = setRes.data;
-            signInError = setRes.error;
-          }
-        } catch (err) {
-          console.error("login-by-username fetch exception:", err?.message, err);
-          signInError = err;
-        }
-      }
-      if (signInError) {
-        console.error("Sign in error:", signInError.message, signInError.status, signInError);
-        setError(t.errorInvalidCredentials);
-      } else {
-        fetch("/api/notify-login", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${signInData?.session?.access_token}`,
-          },
-        }).catch(() => {});
-      }
-      // Success handled by the App-level onAuthStateChange listener.
-    } catch (err) {
-      console.error("Sign in exception:", err?.message, err);
-      setError(t.errorGeneric);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const sendResetToEmail = async (targetEmail) => {
-    setResetting(true);
-    try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(targetEmail);
-      if (resetError) {
-        console.error("Reset password error:", resetError.message, resetError);
-        setError(t.errorGeneric);
-      } else {
-        setNotice(t.resetSent);
-        setForgotStage("idle");
-      }
-    } catch (err) {
-      console.error("Reset password exception:", err?.message, err);
-      setError(t.errorGeneric);
-    } finally {
-      setResetting(false);
-    }
-  };
-
-  const handleForgotPassword = async () => {
-    setError(""); setNotice("");
-    const trimmed = identifier.trim();
-    if (!trimmed) { setError(t.resetEmailNeeded); return; }
-
-    if (isEmailIdentifier(trimmed)) {
-      await sendResetToEmail(trimmed);
-      return;
-    }
-
-    // Username entered — look up (server-side) whether this account has a
-    // real bound email before deciding which guidance to show.
-    setResetting(true);
-    try {
-      const res = await fetch("/api/auth/forgot-password-lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: trimmed }),
-      });
-      const json = await res.json().catch(() => null);
-      if (json?.hasRealEmail) {
-        setForgotStage("needEmail");
-      } else {
-        setError(`${t.forgotNoEmailTitle} — ${t.forgotNoEmailBody}`);
-      }
-    } catch (err) {
-      console.error("forgot-password-lookup exception:", err?.message, err);
-      setError(t.errorGeneric);
-    } finally {
-      setResetting(false);
-    }
-  };
-
-  return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", overflowY: "auto",
-      background: `radial-gradient(120% 60% at 50% 0%, ${C.peach} 0%, ${C.bg} 50%)` }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 16px 0" }}>
-        <LangToggle lang={lang} setLang={setLang} />
-      </div>
-      <div style={{ flex: 1, padding: "20px 28px 36px", display: "flex", flexDirection: "column" }}>
-        <div style={{ fontFamily: "'Noto Serif SC',serif", fontSize: 22, color: C.plum, fontWeight: 700,
-          marginBottom: 24 }}>{t.logInTitle}</div>
-
-        <AuthTextField label={t.usernameOrEmailLabel} type="text" value={identifier} autoComplete="username"
-          onChange={(e) => { setIdentifier(e.target.value); setForgotStage("idle"); }}
-          placeholder={t.usernameOrEmailPlaceholder} />
-
-        <div style={{ marginBottom: 10 }}>
-          <div style={{ fontSize: 13, color: C.plumSoft, marginBottom: 8 }}>{t.passwordLabel}</div>
-          <PasswordField value={password} onChange={(e) => setPassword(e.target.value)}
-            placeholder={t.passwordPlaceholder} autoComplete="current-password" />
-        </div>
-
-        <button onClick={handleForgotPassword} disabled={resetting}
-          style={{ alignSelf: "flex-end", background: "none", border: "none",
-            cursor: resetting ? "default" : "pointer", color: C.terracotta, fontSize: 12.5,
-            marginBottom: 16, padding: 0 }}>
-          {t.forgotPassword}
-        </button>
-
-        {forgotStage === "needEmail" && (
-          <div style={{ marginBottom: 16, padding: 14, borderRadius: 14, background: C.cardWarm,
-            border: `1px solid ${C.line}` }}>
-            <div style={{ fontSize: 12.5, color: C.plumSoft, marginBottom: 8 }}>{t.resetEmailPromptLabel}</div>
-            <input value={forgotEmail} type="email" autoComplete="email"
-              onChange={(e) => setForgotEmail(e.target.value)} placeholder={t.emailPlaceholder}
-              style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`,
-                borderRadius: 12, padding: "10px 12px", fontSize: 14, outline: "none",
-                background: C.card, color: C.plum, marginBottom: 10 }} />
-            <button onClick={() => {
-                const trimmed = forgotEmail.trim();
-                if (!isValidEmailFormat(trimmed)) { setError(t.errorInvalidEmail); return; }
-                setError("");
-                sendResetToEmail(trimmed);
-              }} disabled={resetting}
-              style={{ width: "100%", padding: 11, borderRadius: 12, border: "none",
-                background: resetting ? C.terracottaSoft : C.terracotta, color: "#fff", fontSize: 13.5,
-                cursor: resetting ? "default" : "pointer" }}>
-              {t.resetEmailPromptSubmit}
-            </button>
-          </div>
-        )}
-
-        {error && <div style={{ color: C.terracotta, fontSize: 13, marginBottom: 14 }}>{error}</div>}
-        {notice && <div style={{ color: C.sage, fontSize: 13, marginBottom: 14 }}>{notice}</div>}
-
-        <button onClick={handleSubmit} disabled={submitting}
-          style={{ width: "100%", padding: 15, borderRadius: 16, border: "none",
-            background: submitting ? C.terracottaSoft : C.terracotta, color: "#fff", fontSize: 15.5,
-            cursor: submitting ? "default" : "pointer", fontFamily: "'Noto Serif SC',serif" }}>
-          {submitting ? t.saving : t.logInBtn}
-        </button>
-
-        <button onClick={onSwitchToSignUp}
-          style={{ marginTop: 18, background: "none", border: "none", cursor: "pointer",
-            color: C.plumSoft, fontSize: 13, textDecoration: "underline", alignSelf: "center" }}>
-          {t.dontHaveAccount}
-        </button>
       </div>
     </div>
   );
@@ -3384,7 +2920,7 @@ function AccountSecurityModal({ lang, userId, email, hasRealEmail, onAccountUpda
   );
 }
 
-function Me({ lang, setLang, profile, userId, email, username, hasRealEmail, onAccountUpdate, onProfileUpdate, notifCount, onNavigateToFeed, onNavigateToRoom, onNotifRead, onNavigateToPost, onNavigateToProfile }) {
+function Me({ lang, setLang, profile, userId, email, username, hasRealEmail, isAnonymous, onAccountUpdate, onProfileUpdate, notifCount, onNavigateToFeed, onNavigateToRoom, onNotifRead, onNavigateToPost, onNavigateToProfile }) {
   const t = STR[lang];
   const [pinExists, setPinExists] = useState(false);
   const [showPinSetup, setShowPinSetup] = useState(false);
@@ -3536,14 +3072,18 @@ function Me({ lang, setLang, profile, userId, email, username, hasRealEmail, onA
         <SettingRow icon={Lock} label={t.pinOn} sub={t.pinOnSub}
           onClick={() => setShowPinSetup(true)} />
       )}
-      <SettingRow icon={Shield} label={t.accountSecurity} sub={t.accountSecuritySub}
-        onClick={() => setShowAccountSecurity(true)} />
+      {!isAnonymous && (
+        <SettingRow icon={Shield} label={t.accountSecurity} sub={t.accountSecuritySub}
+          onClick={() => setShowAccountSecurity(true)} />
+      )}
       <SettingRow icon={Shield} label={t.meGuard} sub={t.meGuardSub}
         onClick={() => setShowGuard(true)} />
       <SettingRow icon={PhoneCall} label={t.crisisResources} sub={t.crisisResourcesSub}
         onClick={() => window.open("/support", "_blank", "noopener")} />
-      <SettingRow icon={LogOut} label={t.signOut} sub={t.signOutSub} danger
-        onClick={() => setShowSignOut(true)} />
+      {!isAnonymous && (
+        <SettingRow icon={LogOut} label={t.signOut} sub={t.signOutSub} danger
+          onClick={() => setShowSignOut(true)} />
+      )}
       <SettingRow icon={Trash2} label={t.deleteAccount} sub={t.deleteAccountSub} danger
         onClick={() => setShowDeleteAccount(true)} />
 
@@ -3987,7 +3527,6 @@ export default function NuanyuApp() {
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState(null);
   const [session, setSession] = useState(null);
-  const [authView, setAuthView] = useState("welcome"); // 'welcome' | 'signup' | 'login'
   const [showCrisisModal, setShowCrisisModal] = useState(false);
   const [showAbuseModal, setShowAbuseModal] = useState(false);
   const [notifCount, setNotifCount] = useState(0);
@@ -4161,7 +3700,14 @@ export default function NuanyuApp() {
 
     const init = async () => {
       try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        let { data: { session: currentSession } } = await supabase.auth.getSession();
+        if (!currentSession) {
+          // No account needed: each browser gets its own anonymous Supabase
+          // user, persisted in localStorage like any other session.
+          const { data, error } = await supabase.auth.signInAnonymously();
+          if (error) throw error;
+          currentSession = data.session;
+        }
         setSession(currentSession);
         if (currentSession?.user) {
           setUserId(currentSession.user.id);
@@ -4196,7 +3742,9 @@ export default function NuanyuApp() {
         setSession(null);
         setUserId(null);
         setProfile(null);
-        setAuthView("welcome");
+        // Start fresh as a new anonymous user; SIGNED_IN above picks it up.
+        supabase.auth.signInAnonymously().catch((err) =>
+          console.error("Anonymous sign-in error:", err?.message, err));
       }
     });
     return () => subscription.unsubscribe();
@@ -4334,18 +3882,7 @@ export default function NuanyuApp() {
   return shell(
     <ErrorBoundary lang={lang}>
     <>
-      {!session ? (
-        authView === "signup" ? (
-          <SignUpForm lang={lang} setLang={setLang} onSwitchToLogin={() => setAuthView("login")}
-            onSignedUp={(a) => setAccount((prev) => ({ ...prev, ...a }))} />
-        ) : authView === "login" ? (
-          <LoginForm lang={lang} setLang={setLang} onSwitchToSignUp={() => setAuthView("signup")} />
-        ) : (
-          <AuthWelcome lang={lang} setLang={setLang}
-            onSignUp={() => setAuthView("signup")}
-            onLogin={() => setAuthView("login")} />
-        )
-      ) : locked ? (
+      {locked ? (
         <LockScreen lang={lang} setLang={setLang} onUnlock={() => setLocked(false)} />
       ) : !profile ? (
         <Onboarding lang={lang} setLang={setLang} onDone={handleOnboardingDone} saving={saving} />
@@ -4368,6 +3905,7 @@ export default function NuanyuApp() {
             {tab === "me" && <Me lang={lang} setLang={setLang} profile={profile} userId={userId}
               email={account.hasRealEmail ? session?.user?.email : null}
               username={account.username} hasRealEmail={account.hasRealEmail}
+              isAnonymous={!!session?.user?.is_anonymous}
               onAccountUpdate={(a) => setAccount((prev) => ({ ...prev, ...a }))}
               onProfileUpdate={(p) => setProfile(p)}
               notifCount={notifCount}
