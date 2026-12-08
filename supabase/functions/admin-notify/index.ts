@@ -48,20 +48,21 @@ Deno.serve(async (req) => {
     let html = ''
 
     if (table === 'users') {
-      subject = `🆕 新用户注册：${record.email || record.id}`
-      html = `<p>Galene 有新用户注册</p>
-        <p>邮箱：${esc(record.email)}</p>
+      const who = record.email || '匿名访客'
+      subject = `🆕 Galene 新用户：${who}`
+      html = `<p>Galene 有新用户进入</p>
+        <p>身份：${esc(who)}</p>
         <p>用户 ID：${esc(record.id)}</p>
         <p>时间：${esc(record.created_at)}</p>`
     } else if (table === 'posts') {
-      subject = '📝 Galene 新帖子发布'
+      subject = `📝 Galene 新帖子：${String(record.body ?? '').slice(0, 30)}`
       html = `<p>有新帖子发布</p>
         <p>作者 ID：${esc(record.author_id)}</p>
         <p>内容：${esc(record.body)}</p>
         <p>标签：${esc(record.tag)}</p>
         <p>帖子 ID：${esc(record.id)}</p>`
     } else if (table === 'messages') {
-      subject = '💬 Galene 新 confide 消息'
+      subject = `💬 Galene room「${record.room_slug}」新发言：${String(record.body ?? '').slice(0, 30)}`
       html = `<p>聊天室有新消息</p>
         <p>房间：${esc(record.room_slug)}</p>
         <p>作者 ID：${esc(record.author_id)}</p>
