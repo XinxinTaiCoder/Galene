@@ -58,7 +58,7 @@ const STR = {
   zh: {
     appName: "宁静之海", tagline: "一个女性本位、温柔安全的角落",
     lockSub: "输入密码进入你的安全角落", lockFoot: "别人拿到你的手机，也打不开这里",
-    getStarted: "开始", next: "下一步", back: "上一步", done: "进入宁静之海", skip: "暂时跳过",
+    next: "下一步", back: "上一步", done: "进入宁静之海", skip: "暂时跳过",
     stepAvatar: "选一个属于你的头像", stepAvatarSub: "不用真人脸，挑个你喜欢的形象",
     nickLabel: "给自己起个昵称（选填）", nickPlaceholder: "比如：晚风、小满…",
     catFlower: "花花", catAnimal: "可爱动物", catPlant: "可爱植物", catCartoon: "卡通趣味",
@@ -106,11 +106,6 @@ const STR = {
     noComments: "还没有回应，来说第一句吧 🌿",
     addImage: "添加图片",
     imageTooLarge: "图片太大了（上限 2MB），换一张小一点的吧 🌿",
-    agreeAge: "我已年满 17 岁",
-    agreeTerms: "我已阅读并同意",
-    termsLink: "用户协议",
-    andWord: "与",
-    privacyLink: "隐私政策",
     crisisResources: "心理健康危机资源", crisisResourcesSub: "危机热线，随时可用",
     deleteAccount: "删除账号", deleteAccountSub: "永久删除你的所有数据",
     deleteAccountTitle: "确认删除账号",
@@ -175,7 +170,7 @@ const STR = {
   en: {
     appName: "Galene", tagline: "A woman-centered, gentle, safe corner",
     lockSub: "Enter your passcode to your safe corner", lockFoot: "Even if someone grabs your phone, they can't get in here",
-    getStarted: "Get started", next: "Next", back: "Back", done: "Enter Galene", skip: "Skip for now",
+    next: "Next", back: "Back", done: "Enter Galene", skip: "Skip for now",
     stepAvatar: "Pick an avatar that feels like you", stepAvatarSub: "No real faces — choose a look you love",
     nickLabel: "Add a nickname (optional)", nickPlaceholder: "e.g. Breeze, Luna…",
     catFlower: "Flowers", catAnimal: "Cute animals", catPlant: "Cute plants", catCartoon: "Fun & cartoon",
@@ -224,11 +219,6 @@ const STR = {
     addImage: "Add photo",
     imageTooLarge: "Image too large (max 2 MB) — please try a smaller one 🌿",
     crisisResources: "Mental health crisis resources", crisisResourcesSub: "Crisis lines, always available",
-    agreeAge: "I am 17 years of age or older",
-    agreeTerms: "I have read and agree to the",
-    termsLink: "Terms of Service",
-    andWord: "and",
-    privacyLink: "Privacy Policy",
     deleteAccount: "Delete Account", deleteAccountSub: "Permanently delete all your data",
     deleteAccountTitle: "Delete your account?",
     deleteAccountWarn: "This will permanently delete all your posts, messages, comments, and account data. This cannot be undone.",
@@ -715,7 +705,7 @@ function SignOutModal({ lang, onClose, onConfirm }) {
 // ── Onboarding ──────────────────────────────────────────────
 function Onboarding({ lang, setLang, onDone, saving }) {
   const t = STR[lang];
-  const [step, setStep] = useState(0); // 0 welcome,1 avatar,2 interests,3 strengths,4 pin
+  const [step, setStep] = useState(1); // 1 avatar,2 interests,3 strengths,4 pin
   const [cat, setCat] = useState("people");
   const [avatar, setAvatar] = useState(null);
   const [nickname, setNickname] = useState("");
@@ -725,8 +715,6 @@ function Onboarding({ lang, setLang, onDone, saving }) {
   const [pinFirst, setPinFirst] = useState("");
   const [pinEntry, setPinEntry] = useState("");
   const [pinError, setPinError] = useState("");
-  const [agreedAge, setAgreedAge] = useState(false);
-  const [agreedTerms, setAgreedTerms] = useState(false);
 
   const toggle = (arr, set, id) =>
     set(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
@@ -760,41 +748,6 @@ function Onboarding({ lang, setLang, onDone, saving }) {
       <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 16px 0" }}>
         <LangToggle lang={lang} setLang={setLang} />
       </div>
-
-      {step === 0 && (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center",
-          justifyContent: "center", padding: 36, textAlign: "center" }}>
-          <Avatar emoji="🌿" color={C.card} size={72} />
-          <div style={{ fontFamily: "'Noto Serif SC',serif", fontSize: 30, fontWeight: 700,
-            color: C.plum, marginTop: 18 }}>{t.appName}</div>
-          <div style={{ color: C.plumSoft, fontSize: 14, marginTop: 12, lineHeight: 1.6 }}>{t.tagline}</div>
-          <div style={{ marginTop: 32, width: "100%", textAlign: "left", display: "flex", flexDirection: "column", gap: 14 }}>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-              <input type="checkbox" checked={agreedAge} onChange={(e) => setAgreedAge(e.target.checked)}
-                style={{ marginTop: 2, accentColor: C.terracotta, width: 16, height: 16, flexShrink: 0 }} />
-              <span style={{ fontSize: 13.5, color: C.plum, lineHeight: 1.5 }}>{t.agreeAge}</span>
-            </label>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-              <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)}
-                style={{ marginTop: 2, accentColor: C.terracotta, width: 16, height: 16, flexShrink: 0 }} />
-              <span style={{ fontSize: 13.5, color: C.plum, lineHeight: 1.5 }}>
-                {t.agreeTerms}{" "}
-                <a href="/terms" target="_blank" rel="noopener"
-                  style={{ color: C.terracotta, textDecoration: "underline" }}>{t.termsLink}</a>
-                {" "}{t.andWord}{" "}
-                <a href="/privacy" target="_blank" rel="noopener"
-                  style={{ color: C.terracotta, textDecoration: "underline" }}>{t.privacyLink}</a>
-              </span>
-            </label>
-          </div>
-          <button onClick={() => setStep(1)} disabled={!agreedAge || !agreedTerms}
-            style={{ marginTop: 28, width: "100%", padding: 15, borderRadius: 16, border: "none",
-              background: agreedAge && agreedTerms ? C.terracotta : C.terracottaSoft,
-              color: "#fff", fontSize: 15.5,
-              cursor: agreedAge && agreedTerms ? "pointer" : "default",
-              fontFamily: "'Noto Serif SC',serif" }}>{t.getStarted}</button>
-        </div>
-      )}
 
       {step > 0 && (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -896,9 +849,11 @@ function Onboarding({ lang, setLang, onDone, saving }) {
 
           {/* footer nav */}
           <div style={{ display: "flex", gap: 12, padding: "12px 24px 22px", borderTop: `1px solid ${C.line}` }}>
-            <button onClick={() => { setStep(step - 1); setPinStage("prompt"); setPinFirst(""); setPinEntry(""); setPinError(""); }}
-              style={{ padding: "13px 20px", borderRadius: 14, cursor: "pointer", fontSize: 14,
-                border: `1px solid ${C.line}`, background: "transparent", color: C.plumSoft }}>{t.back}</button>
+            {step > 1 && (
+              <button onClick={() => { setStep(step - 1); setPinStage("prompt"); setPinFirst(""); setPinEntry(""); setPinError(""); }}
+                style={{ padding: "13px 20px", borderRadius: 14, cursor: "pointer", fontSize: 14,
+                  border: `1px solid ${C.line}`, background: "transparent", color: C.plumSoft }}>{t.back}</button>
+            )}
             {step < 4 ? (
               <button
                 onClick={() => step < 3 ? setStep(step + 1) : setStep(4)}
