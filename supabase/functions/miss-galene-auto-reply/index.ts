@@ -54,7 +54,9 @@ Return only the reply text, nothing else.`,
 
     const claudeData = await claudeRes.json()
     const replyText = claudeData.content?.[0]?.text
-    if (!replyText) throw new Error('No reply generated')
+    if (!replyText) {
+      throw new Error(`No reply generated (HTTP ${claudeRes.status}): ${JSON.stringify(claudeData?.error ?? claudeData).slice(0, 300)}`)
+    }
 
     await supabase.from('comments').insert({
       post_id: post.id,
