@@ -23,8 +23,8 @@ const S = {
   }),
 };
 
-const TYPE_LABEL = { user: "举报用户", post: "举报帖子", message: "举报消息" };
-const TYPE_PILL  = { user: "#C9755A", post: "#7E9484", message: "#8C7480" };
+const TYPE_LABEL = { user: "举报用户", post: "举报帖子", message: "举报消息", dream: "举报梦境" };
+const TYPE_PILL  = { user: "#C9755A", post: "#7E9484", message: "#8C7480", dream: "#6B5B95" };
 
 export default function AdminPage() {
   const [pw, setPw] = useState("");
@@ -118,6 +118,16 @@ export default function AdminPage() {
       flash(alsobanAuthor ? "✅ 消息已隐藏，作者已封禁" : "✅ 消息已隐藏");
     } catch (err) {
       console.error("Hide message error:", err?.message); flash("❌ 操作失败", false);
+    }
+  };
+
+  const hideDream = async (targetId, reportId, alsobanAuthor) => {
+    try {
+      await callAdmin("hideDream", { targetId, reportId, alsoBanAuthor: alsobanAuthor, authorId: authorIds[targetId] });
+      removeOpen(reportId);
+      flash(alsobanAuthor ? "✅ 梦境已隐藏，作者已封禁" : "✅ 梦境已隐藏");
+    } catch (err) {
+      console.error("Hide dream error:", err?.message); flash("❌ 操作失败", false);
     }
   };
 
@@ -235,10 +245,10 @@ export default function AdminPage() {
               )}
 
               {/* Post / message content */}
-              {(r.target_type === "post" || r.target_type === "message") && (
+              {(r.target_type === "post" || r.target_type === "message" || r.target_type === "dream") && (
                 <div style={{ marginBottom: 10, background: "#FBF3EC", borderRadius: 10, padding: "10px 12px" }}>
                   <div style={{ fontSize: 11, color: "#8C7480", marginBottom: 4 }}>
-                    {r.target_type === "post" ? "帖子内容" : "消息内容"}
+                    {r.target_type === "post" ? "帖子内容" : r.target_type === "dream" ? "梦境内容" : "消息内容"}
                   </div>
                   <div style={{ fontSize: 13.5, color: "#4A2F3D", lineHeight: 1.6, wordBreak: "break-all" }}>
                     {body ?? <span style={{ color: "#8C7480" }}>（内容已删除或不可用）</span>}
@@ -291,6 +301,16 @@ export default function AdminPage() {
                       <button onClick={() => hideMessage(r.target_id, r.id, false)} style={S.btn("#C9755A")}>隐藏消息</button>
                       {contentAuthor && !contentAuthor.banned && (
                         <button onClick={() => hideMessage(r.target_id, r.id, true)} style={S.btn("#8B2020")}>
+                          隐藏 + 封禁作者
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {r.target_type === "dream" && (
+                    <>
+                      <button onClick={() => hideDream(r.target_id, r.id, false)} style={S.btn("#C9755A")}>隐藏梦境</button>
+                      {contentAuthor && !contentAuthor.banned && (
+                        <button onClick={() => hideDream(r.target_id, r.id, true)} style={S.btn("#8B2020")}>
                           隐藏 + 封禁作者
                         </button>
                       )}

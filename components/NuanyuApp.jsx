@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { detectCrisis, filterAbuse } from "@/lib/safety";
 import { registerPushNotifications, unregisterPushToken } from "@/lib/pushNotifications";
 import { trackView, setTrackUser } from "@/lib/analytics";
+import DreamJournal from "@/components/DreamJournal";
 import {
   Heart, MessageCircle, Home, Sparkles, Lock, Shield, Flag,
   Send, ChevronLeft, Sun, Moon, Soup, Smile, X, Lightbulb, Check, Globe, UserX,
@@ -78,7 +79,7 @@ const STR = {
     meHugs: "我收到的抱抱", meHugsSub: "128 个温柔的瞬间",
     meLock: "App 锁与隐私", meLockSub: "PIN / 面容解锁、聊天本地加密",
     meGuard: "社群守护设置", meGuardSub: "屏蔽词、举报记录、拉黑名单",
-    tabFeed: "分享", tabRooms: "倾诉", tabMe: "我的",
+    tabFeed: "分享", tabDreams: "梦境", tabRooms: "倾诉", tabMe: "我的",
     selected: "已选",
     pinStep: "设置密码锁（可选）", pinStepSub: "只保存在你的设备上，App 重启时需要输入",
     pinPrompt: "设置 4 位数字密码", pinConfirm: "再次确认密码",
@@ -190,7 +191,7 @@ const STR = {
     meHugs: "Hugs I've received", meHugsSub: "128 gentle moments",
     meLock: "App lock & privacy", meLockSub: "PIN / Face unlock, local chat encryption",
     meGuard: "Community-care settings", meGuardSub: "Filtered words, reports, block list",
-    tabFeed: "Share", tabRooms: "Confide", tabMe: "Me",
+    tabFeed: "Share", tabDreams: "Dreams", tabRooms: "Confide", tabMe: "Me",
     selected: "selected",
     pinStep: "Set a passcode (optional)", pinStepSub: "Stored only on this device — required each time the app opens",
     pinPrompt: "Choose a 4-digit passcode", pinConfirm: "Confirm your passcode",
@@ -3367,6 +3368,7 @@ function TabBar({ lang, tab, setTab, notifCount }) {
   const t = STR[lang];
   const tabs = [
     { id: "feed", label: t.tabFeed, icon: Home },
+    { id: "dreams", label: t.tabDreams, icon: Moon },
     { id: "rooms", label: t.tabRooms, icon: MessageCircle },
     { id: "me", label: t.tabMe, icon: Sparkles },
   ];
@@ -3865,6 +3867,9 @@ export default function NuanyuApp() {
               highlightPostId={feedHighlightPostId}
               openCommentsFor={feedOpenCommentsFor}
               onHighlightDone={() => { setFeedHighlightPostId(null); setFeedOpenCommentsFor(null); }} />}
+            {tab === "dreams" && <DreamJournal lang={lang} userId={userId} profile={profile} C={C}
+              onCrisisDetected={() => setShowCrisisModal(true)}
+              onAbuseDetected={() => setShowAbuseModal(true)} />}
             {tab === "rooms" && <Rooms lang={lang} onEnter={setRoom} />}
             {tab === "me" && <Me lang={lang} setLang={setLang} profile={profile} userId={userId}
               email={account.hasRealEmail ? session?.user?.email : null}

@@ -24,6 +24,7 @@ async function enrich(supabaseAdmin, rows) {
   const userTargetIds = rows.filter((r) => r.target_type === "user").map((r) => r.target_id);
   const postIds = [...new Set(rows.filter((r) => r.target_type === "post").map((r) => r.target_id))];
   const msgIds = [...new Set(rows.filter((r) => r.target_type === "message").map((r) => r.target_id))];
+  const dreamIds = [...new Set(rows.filter((r) => r.target_type === "dream").map((r) => r.target_id))];
   const reporterIds = rows.map((r) => r.reporter_id).filter(Boolean);
 
   const contents = {};
@@ -44,6 +45,15 @@ async function enrich(supabaseAdmin, rows) {
       contents[m.id] = m.body;
       authorIds[m.id] = m.author_id;
       if (m.author_id) profileIds.add(m.author_id);
+    });
+  }
+
+  if (dreamIds.length > 0) {
+    const { data: dreamData } = await supabaseAdmin.from("dreams").select("id, body, author_id").in("id", dreamIds);
+    (dreamData || []).forEach((d) => {
+      contents[d.id] = d.body;
+      authorIds[d.id] = d.author_id;
+      if (d.author_id) profileIds.add(d.author_id);
     });
   }
 
@@ -121,6 +131,15 @@ export async function POST(request) {
       case "hideMessage": {
         const { targetId, reportId, alsoBanAuthor, authorId } = body;
         const { error } = await supabaseAdmin.from("messages").update({ hidden: true }).eq("id", targetId);
+        if (error) throw error;
+        if (alsoBanAuthor && authorId) await supabaseAdmin.from("profiles").update({ banned: true }).eq("id", authorId);
+        if (reportId) await supabaseAdmin.from("reports").update({ status: "reviewed" }).eq("id", reportId);
+        return NextResponse.json({ ok: true });
+      }
+
+      case "hideDream": {
+        const { targetId, reportId, alsoBanAuthor, authorId } = body;
+        const { error } = await supabaseAdmin.from("dreams").update({ hidden: true }).eq("id", targetId);
         if (error) throw error;
         if (alsoBanAuthor && authorId) await supabaseAdmin.from("profiles").update({ banned: true }).eq("id", authorId);
         if (reportId) await supabaseAdmin.from("reports").update({ status: "reviewed" }).eq("id", reportId);
