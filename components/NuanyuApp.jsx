@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { detectCrisis, filterAbuse } from "@/lib/safety";
 import { registerPushNotifications, unregisterPushToken } from "@/lib/pushNotifications";
+import { trackView, setTrackUser } from "@/lib/analytics";
 import {
   Heart, MessageCircle, Home, Sparkles, Lock, Shield, Flag,
   Send, ChevronLeft, Sun, Moon, Soup, Smile, X, Lightbulb, Check, Globe, UserX,
@@ -3505,6 +3506,14 @@ export default function NuanyuApp() {
     document.head.appendChild(el);
     return () => document.head.removeChild(el);
   }, []);
+
+  // Analytics: attach the user to events, and count each in-app screen
+  // (tab / chat room) as a view. Wait for auth so the view carries user_id.
+  useEffect(() => { setTrackUser(userId); }, [userId]);
+  useEffect(() => {
+    if (authLoading) return;
+    trackView(room ? "/#room" : `/#${tab}`);
+  }, [tab, room, authLoading]);
 
   useEffect(() => {
     const onVisibility = () => {

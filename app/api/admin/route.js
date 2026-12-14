@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { getSiteStats } from "@/lib/stats";
 
 // All admin reads/writes go through here with the service role key, which
 // bypasses RLS. RLS policies on profiles/posts/messages/reports only ever
@@ -77,6 +78,9 @@ export async function POST(request) {
 
   try {
     switch (action) {
+      case "stats": {
+        return NextResponse.json(await getSiteStats(supabaseAdmin));
+      }
       case "list": {
         const { data: open, error: e1 } = await supabaseAdmin
           .from("reports").select("*").eq("status", "open").order("created_at", { ascending: false });

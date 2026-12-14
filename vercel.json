@@ -5,6 +5,12 @@
       "schedule": "0 9 * * *",
       "path": "/api/keep-alive",
       "requestMethod": "GET"
+    },
+    "weekly-report": {
+      "schedule": "0 9 * * 1",
+      "timezone": "Asia/Shanghai",
+      "path": "/api/weekly-report",
+      "requestMethod": "GET"
     }
   }
 }

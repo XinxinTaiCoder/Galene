@@ -38,6 +38,7 @@ export default function AdminPage() {
   const [authorIds, setAuthorIds] = useState({}); // target_id → author_id (for post/message)
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState({ text: "", ok: true });
+  const [stats, setStats] = useState(null);
 
   // All reads/writes go through /api/admin (server-side, service role key).
   // The password is verified server-side on every call — nothing admin-only
@@ -67,6 +68,7 @@ export default function AdminPage() {
       setAuthorIds(data.authorIds || {});
       setAuthed(true);
       setPwError(false);
+      callAdmin("stats").then(setStats).catch((err) => console.error("Stats error:", err?.message));
     } catch (err) {
       console.error("Admin login error:", err?.message);
       setPwError(true);
@@ -165,6 +167,8 @@ export default function AdminPage() {
         待处理 <strong style={{ color: "#C9755A" }}>{reports.length}</strong> 条 ·
         已处理 <strong style={{ color: "#7E9484" }}>{reviewedReports.length}</strong> 条（最近 50 条）
       </div>
+
+      <StatsPanel stats={stats} />
 
       {statusMsg.text && (
         <div style={{ marginBottom: 16, padding: "10px 16px", borderRadius: 10, fontSize: 13,
@@ -299,6 +303,43 @@ export default function AdminPage() {
           );
         })
       )}
+    </div>
+  );
+}
+
+const fmtNum = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-US"));
+
+function StatsPanel({ stats }) {
+  if (!stats) {
+    return <div style={{ ...S.card, color: "#8C7480", fontSize: 13 }}>统计载入中…</div>;
+  }
+  const a = stats.analytics;
+  const tiles = [
+    { label: "总用户", value: stats.users.total, sub: `本周 +${fmtNum(stats.users.newSince)}` },
+    { label: "总浏览量", value: a?.views, sub: `今日 ${fmtNum(a?.views_today)}` },
+    { label: "总点击", value: a?.clicks, sub: `今日 ${fmtNum(a?.clicks_today)}` },
+    { label: "总访问量", value: a?.visits, sub: `今日 ${fmtNum(a?.visits_today)}` },
+    { label: "独立访客", value: a?.visitors, sub: `今日 ${fmtNum(a?.visitors_today)}` },
+    { label: "总发帖", value: stats.posts.total, sub: `本周 +${fmtNum(stats.posts.week)}` },
+  ];
+  return (
+    <div style={S.card}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 12 }}>
+        {tiles.map((t) => (
+          <div key={t.label}>
+            <div style={{ fontSize: 12, color: "#8C7480" }}>{t.label}</div>
+            <div style={{ fontSize: 24, fontWeight: 700, color: "#4A2F3D", fontVariantNumeric: "tabular-nums" }}>
+              {fmtNum(t.value)}
+            </div>
+            <div style={{ fontSize: 11, color: "#7E9484" }}>{t.sub}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 11, color: "#8C7480", marginTop: 12 }}>
+        {a
+          ? `浏览/点击/访问自 ${a.since ? new Date(a.since).toLocaleDateString("zh-CN") : "今天"} 开始统计 · 注册 ${fmtNum(stats.users.registered)} / 匿名 ${fmtNum(stats.users.anonymous)}`
+          : "浏览/点击统计未启用：请先在 Supabase 运行 supabase/analytics_events.sql"}
+      </div>
     </div>
   );
 }
