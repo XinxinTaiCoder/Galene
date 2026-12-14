@@ -1,13 +1,16 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { detectCrisis, filterAbuse } from "@/lib/safety";
-import { Moon, Lock, Globe, Trash2, Flag, RefreshCw, Sparkles } from "lucide-react";
+import { Moon, Lock, Globe, Trash2, Flag, RefreshCw, Sparkles, Pencil } from "lucide-react";
 
 // 梦境日志 — record dreams, turn them into an AI image (Cloudflare Workers AI
 // free tier, via /api/dreams), keep them private or share publicly.
 
 const BUCKET = "dream-images";
+// Private images are served via signed URLs; when one expires (or fails to
+// load) the card asks for a fresh one, so dreams stay viewable indefinitely.
+const SIGN_TTL = 24 * 60 * 60;
 
 const DREAM_CSS = `
 @keyframes dreamDrift {
@@ -23,7 +26,7 @@ const DREAM_CSS = `
   0%   { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
-.dream-img { animation: dreamDrift 18s ease-in-out infinite; }
+.dream-img { animation: dreamDrift 18s ease-in-out infinite; transition: opacity .6s ease; }
 .dream-glow { animation: dreamGlow 6s ease-in-out infinite; }
 .dream-weaving {
   background: linear-gradient(110deg, #E9E1F2, #F5D9C8, #DCE6F2, #E9E1F2);
@@ -46,7 +49,7 @@ function timeLabel(dateStr, lang) {
   return d.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" });
 }
 
-async function callDreams(action, dreamId) {
+async function callDreams(action, dreamId, extra = {}) {
   const { data: { session } } = await supabase.auth.getSession();
   const res = await fetch("/api/dreams", {
     method: "POST",
@@ -54,7 +57,7 @@ async function callDreams(action, dreamId) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${session?.access_token || ""}`,
     },
-    body: JSON.stringify({ action, dreamId }),
+    body: JSON.stringify({ action, dreamId, ...extra }),
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
@@ -70,7 +73,12 @@ function errorText(code, lang) {
   }
 }
 
-function DreamImage({ url, weaving, lang, C }) {
+function DreamImage({ url, weaving, lang, C, onBroken }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [lastUrl, setLastUrl] = useState(url);
+  if (url !== lastUrl) { setLastUrl(url); setLoaded(false); setFailed(false); }
+
   if (weaving) {
     return (
       <div className="dream-weaving" style={{ marginTop: 12, height: 240, borderRadius: 14,
@@ -83,19 +91,37 @@ function DreamImage({ url, weaving, lang, C }) {
   }
   if (!url) return null;
   return (
-    <div style={{ marginTop: 12, borderRadius: 14, overflow: "hidden", position: "relative",
-      aspectRatio: "1 / 1", background: "#E9E1F2" }}>
+    <div className={loaded ? undefined : "dream-weaving"} style={{ marginTop: 12, borderRadius: 14, overflow: "hidden",
+      position: "relative", aspectRatio: "1 / 1", background: "#E9E1F2" }}>
+      {!loaded && (
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 12, color: C.plumSoft }}>
+          {failed ? tr(lang, "画面暂时加载不出来，稍后再看看", "Couldn't load the image, try again later")
+            : tr(lang, "画面加载中…", "Loading image…")}
+        </div>
+      )}
       <img src={url} alt="" className="dream-img"
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-      <div className="dream-glow" style={{ position: "absolute", inset: 0, pointerEvents: "none",
-        background: "radial-gradient(circle at 30% 20%, rgba(255,255,255,.55), transparent 55%)" }} />
+        onLoad={() => setLoaded(true)}
+        onError={() => { setFailed(true); onBroken?.(); }}
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0 }} />
+      {loaded && (
+        <div className="dream-glow" style={{ position: "absolute", inset: 0, pointerEvents: "none",
+          background: "radial-gradient(circle at 30% 20%, rgba(255,255,255,.55), transparent 55%)" }} />
+      )}
     </div>
   );
 }
 
 function DreamCard({ dream, url, weaving, mine, lang, C, onToggleVisibility, onRegenerate, onGenerate,
-  onDelete, onReport, reported, canGenerate, busy }) {
+  onDelete, onReport, reported, canGenerate, busy, onSaveEdit, onImageBroken }) {
   const author = dream.profiles || {};
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(dream.body);
+  const startEdit = () => { setDraft(dream.body); setEditing(true); };
+  const submitEdit = async (regenerate) => {
+    const ok = await onSaveEdit(draft, regenerate);
+    if (ok) setEditing(false);
+  };
   const isPublic = dream.visibility === "public";
   const btn = {
     border: `1px solid ${C.line}`, background: C.card, color: C.plumSoft, borderRadius: 999,
@@ -124,18 +150,42 @@ function DreamCard({ dream, url, weaving, mine, lang, C, onToggleVisibility, onR
         )}
       </div>
 
-      <div style={{ fontSize: 14.5, color: C.plum, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-        {dream.body}
-      </div>
+      {editing ? (
+        <div>
+          <textarea value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 2000))} rows={5} autoFocus
+            style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`, outline: "none",
+              resize: "vertical", background: C.cardWarm, borderRadius: 12, padding: 12, fontSize: 14.5,
+              lineHeight: 1.6, color: C.plum, fontFamily: "inherit" }} />
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <button disabled={busy} onClick={() => setEditing(false)} style={btn}>{tr(lang, "取消", "Cancel")}</button>
+            <button disabled={busy || !draft.trim()} onClick={() => submitEdit(false)} style={btn}>
+              {tr(lang, "保存", "Save")}
+            </button>
+            {canGenerate && (
+              <button disabled={busy || !draft.trim()} onClick={() => submitEdit(true)}
+                style={{ ...btn, border: "none", background: C.terracotta, color: "#fff" }}>
+                <Sparkles size={13} /> {tr(lang, "保存并重新织梦", "Save & recreate image")}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div style={{ fontSize: 14.5, color: C.plum, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+          {dream.body}
+        </div>
+      )}
 
-      <DreamImage url={url} weaving={weaving} lang={lang} C={C} />
+      <DreamImage url={url} weaving={weaving} lang={lang} C={C} onBroken={onImageBroken} />
 
-      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
+      {!editing && <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
         {mine ? (
           <>
             <button disabled={busy} onClick={onToggleVisibility} style={btn}>
               {isPublic ? <Lock size={13} /> : <Globe size={13} />}
               {isPublic ? tr(lang, "改为仅自己可见", "Make private") : tr(lang, "公开发布", "Share publicly")}
+            </button>
+            <button disabled={busy || weaving} onClick={startEdit} style={btn}>
+              <Pencil size={13} /> {tr(lang, "编辑", "Edit")}
             </button>
             {!weaving && canGenerate && (
               dream.image_path ? (
@@ -165,7 +215,7 @@ function DreamCard({ dream, url, weaving, mine, lang, C, onToggleVisibility, onR
             <Flag size={15} />
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -192,7 +242,7 @@ export default function DreamJournal({ lang, userId, profile, C, onCrisisDetecte
   const signUrls = useCallback(async (rows) => {
     const paths = rows.map((d) => d.image_path).filter(Boolean);
     if (paths.length === 0) return;
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGN_TTL);
     const next = {};
     (data || []).forEach((s) => { if (s.signedUrl && s.path) next[s.path] = s.signedUrl; });
     setUrls((prev) => ({ ...prev, ...next }));
@@ -206,7 +256,7 @@ export default function DreamJournal({ lang, userId, profile, C, onCrisisDetecte
         const [{ data: blockData }, mineRes, pubRes] = await Promise.all([
           supabase.from("blocks").select("blocked_id").eq("blocker_id", userId),
           supabase.from("dreams").select("*").eq("author_id", userId)
-            .order("created_at", { ascending: false }).limit(100),
+            .order("created_at", { ascending: false }).limit(500),
           supabase.from("dreams").select("*, profiles!author_id(nickname, avatar, banned)")
             .eq("visibility", "public").eq("hidden", false)
             .order("created_at", { ascending: false }).limit(60),
@@ -227,6 +277,39 @@ export default function DreamJournal({ lang, userId, profile, C, onCrisisDetecte
     load();
     callDreams("quota").then(({ ok, data }) => { if (ok) setQuota(data); }).catch(() => {});
   }, [userId, signUrls]);
+
+  // A signed URL expired or failed: fetch a fresh one (at most once a minute per image).
+  const resignedAt = useRef({});
+  const resign = useCallback(async (path) => {
+    if (!path || Date.now() - (resignedAt.current[path] || 0) < 60000) return;
+    resignedAt.current[path] = Date.now();
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGN_TTL);
+    if (data?.signedUrl) setUrls((prev) => ({ ...prev, [path]: data.signedUrl }));
+  }, []);
+
+  const saveEdit = async (dream, newText, regenerate) => {
+    const body = newText.trim();
+    if (!body) return false;
+    if (dream.visibility === "public" && filterAbuse(body)) { onAbuseDetected?.(); return false; }
+    setBusyId(dream.id);
+    try {
+      const { ok, data } = await callDreams("edit", dream.id, { text: body });
+      if (!ok) throw new Error(data?.error || "edit failed");
+      const patch = (d) => (d.id === dream.id ? { ...d, body } : d);
+      setMine((prev) => prev.map(patch));
+      setPublicDreams((prev) => prev.map(patch));
+      if (detectCrisis(body)) onCrisisDetected?.();
+      if (regenerate) generate({ ...dream, body });
+      else flash(tr(lang, "已保存修改 ✏️", "Changes saved ✏️"));
+      return true;
+    } catch (err) {
+      console.error("Dream edit error:", err?.message);
+      flash(tr(lang, "保存失败，请重试", "Couldn't save, please try again"));
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const generate = async (dream) => {
     setWeavingId(dream.id);
@@ -413,6 +496,8 @@ export default function DreamJournal({ lang, userId, profile, C, onCrisisDetecte
               onToggleVisibility={() => toggleVisibility(d)}
               onGenerate={() => generate(d)} onRegenerate={() => generate(d)}
               onDelete={() => remove(d)}
+              onSaveEdit={(text, regen) => saveEdit(d, text, regen)}
+              onImageBroken={() => resign(d.image_path)}
               onReport={isMine ? undefined : () => report(d)}
               reported={reportedIds.has(d.id)} />
           );

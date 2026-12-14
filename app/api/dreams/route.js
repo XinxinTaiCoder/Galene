@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 //   quota    → how many image generations the user has left today
 //   generate → turn a dream's text into an image (Cloudflare Workers AI, free
 //              tier) and attach it to the dream
+//   edit     → change a dream's text (image is kept until regenerated)
 //   delete   → delete a dream and its image
 // Image fields and storage writes are server-only (see supabase/dreams.sql).
 
@@ -125,7 +126,7 @@ export async function POST(request) {
   } catch {
     return json({ error: "invalid_body" }, 400);
   }
-  const { action, dreamId } = body || {};
+  const { action, dreamId, text } = body || {};
   const aiConfigured = !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
 
   try {
@@ -146,6 +147,15 @@ export async function POST(request) {
       const { error } = await admin.from("dreams").delete().eq("id", dreamId);
       if (error) throw error;
       return json({ ok: true });
+    }
+
+    if (action === "edit") {
+      const newBody = typeof text === "string" ? text.trim() : "";
+      if (!newBody || newBody.length > 2000) return json({ error: "invalid_body" }, 400);
+      if (dream.hidden) return json({ error: "not_found" }, 404);
+      const { error } = await admin.from("dreams").update({ body: newBody }).eq("id", dreamId);
+      if (error) throw error;
+      return json({ ok: true, body: newBody });
     }
 
     if (action !== "generate") return json({ error: "invalid_action" }, 400);
@@ -176,7 +186,7 @@ export async function POST(request) {
       if (updErr) throw updErr;
       if (dream.image_path) await admin.storage.from(BUCKET).remove([dream.image_path]);
 
-      const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+      const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, 24 * 60 * 60);
       return json({ ok: true, image_path: path, url: signed?.signedUrl || null, remaining: Math.max(0, u.remaining - 1) });
     } catch (err) {
       // Failed generations don't count against the user's quota.
